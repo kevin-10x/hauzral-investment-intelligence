@@ -124,7 +124,7 @@ export function OverviewView({
           <div className="space-y-2">
             <div className="text-xs font-medium tracking-wider uppercase text-[#D4AF37]">
               Portfolio Overview
-              {fetchedAt ? " · Live delayed quotes" : holdings.length > 0 ? " · Cost basis view" : " · Ready to track"}
+              {import.meta.env.MODE === "render-preview" ? " · Sample data" : fetchedAt ? " · Live delayed quotes" : holdings.length > 0 ? " · Cost basis view" : " · Ready to track"}
             </div>
             <div className="text-3xl sm:text-4xl font-semibold tracking-tight num text-slate-900 dark:text-[#F8FAFC]">
               {holdings.length > 0
@@ -234,7 +234,7 @@ export function OverviewView({
                 {watchlist.size > 0 ? "Your NSE watchlist" : "NSE blue-chip snapshot"}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {fetchedAt
+                {import.meta.env.MODE === "render-preview" ? "Illustrative sample figures only" : fetchedAt
                   ? `Delayed ~15 min · updated ${new Date(fetchedAt * 1000).toLocaleTimeString("en-KE")}`
                   : "Live quotes load once OANOR_API_KEY is configured"}
               </p>

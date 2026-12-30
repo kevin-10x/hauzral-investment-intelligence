@@ -5,6 +5,6 @@
 *.db
 __pycache__
 .pytest_cache
-
 accounts/
-*.db
+node_modules/
+dist/

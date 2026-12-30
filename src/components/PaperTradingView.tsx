@@ -26,6 +26,7 @@ interface PaperState {
   orders: PaperOrder[];
 }
 
+const PREVIEW = import.meta.env.MODE === "render-preview";
 const STORAGE_KEY = "hauzral-paper-trading-v1";
 const STARTING_CASH = 1_000_000;
 const DEFAULT_REF_PRICES: Record<string, number> = {
@@ -48,6 +49,7 @@ const DEFAULT_REF_PRICES: Record<string, number> = {
 };
 
 function loadInitialState(): PaperState {
+  if (PREVIEW) return { cash: STARTING_CASH, positions: [], orders: [] };
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
@@ -71,6 +73,7 @@ export function PaperTradingView({ quotes }: { quotes: Quote[] }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (PREVIEW) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
@@ -91,6 +94,7 @@ export function PaperTradingView({ quotes }: { quotes: Quote[] }) {
 
   function handleTrade(e: FormEvent) {
     e.preventDefault();
+    if (PREVIEW) { setError("Trading is disabled in the read-only sample preview."); return; }
     setError(null);
     const qty = Math.floor(Number(shares));
     if (!Number.isFinite(qty) || qty <= 0) {
@@ -169,6 +173,7 @@ export function PaperTradingView({ quotes }: { quotes: Quote[] }) {
   }
 
   function handleReset() {
+    if (PREVIEW) { setError("Trading is disabled in the read-only sample preview."); return; }
     setState({ cash: STARTING_CASH, positions: [], orders: [] });
     setError(null);
   }
@@ -188,6 +193,7 @@ export function PaperTradingView({ quotes }: { quotes: Quote[] }) {
         <button
           type="button"
           onClick={handleReset}
+          disabled={PREVIEW}
           className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
         >
           <RotateCcw className="w-3.5 h-3.5" />
@@ -304,6 +310,7 @@ export function PaperTradingView({ quotes }: { quotes: Quote[] }) {
           </div>
           <button
             type="submit"
+            disabled={PREVIEW}
             className="px-4 py-2 text-sm font-medium rounded-md bg-[#10B981] text-[#0B1120] hover:bg-emerald-400 transition-colors cursor-pointer whitespace-nowrap"
           >
             Place virtual {side}

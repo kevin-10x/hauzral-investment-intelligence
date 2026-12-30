@@ -1,10 +1,13 @@
-FROM python:3.12-slim
+# Build the exact committed Bun lockfile, then serve an offline preview only.
+FROM node:24-bookworm-slim
 WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-COPY *.py *.html ./
-ENV DB_PATH=/data/hauzral.db
-RUN mkdir /data && useradd app && chown app /data
-USER app
-HEALTHCHECK CMD python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')"
-CMD ["sh","-c","test \"$MULTI_USER\" = 1 || exit 1; exec uvicorn app:app --host 0.0.0.0 --port 8000"]
+RUN npm install --global bun@1.5.0 --no-audit --no-fund
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
+COPY . .
+RUN bun run build:render
+ENV NODE_ENV=production
+USER node
+EXPOSE 3000
+HEALTHCHECK CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
+CMD ["node","render-preview.mjs"]

@@ -10,3 +10,6 @@ __pycache__/
 
 accounts/
 *.db
+
+node_modules/
+dist/
