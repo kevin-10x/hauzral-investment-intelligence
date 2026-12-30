@@ -162,6 +162,9 @@ from fastapi import Request
 @app.middleware("http")
 async def require_password(request: Request, call_next):
     """One shared password (HTTP Basic). Use only over HTTPS when hosted."""
+    import google_signin
+    if request.url.path != "/health" and google_signin.configured():
+        return await google_signin.enforce(request, call_next)
     password = os.getenv("APP_PASSWORD")
     multi = os.getenv("MULTI_USER") == "1"
     if multi and request.url.path != "/health":
