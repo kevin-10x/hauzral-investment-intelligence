@@ -5,12 +5,14 @@
 body{background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;max-width:900px;margin:auto;padding:16px;font-variant-numeric:tabular-nums}
 .wrap{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 td:first-child,th:first-child{text-align:left}th{cursor:pointer}input,button{font:inherit;padding:7px;margin:0 6px 6px 0}.u{color:var(--up)}.d{color:var(--down)}
-</style><style>textarea{font:inherit;width:100%}td{white-space:normal}</style>
+</style><form id="google-logout" action="/auth/logout" method="post" hidden><button type="submit">Sign out</button></form><style>textarea{font:inherit;width:100%}td{white-space:normal}</style>
 <p><a href="/">Back to market</a></p><h1>Company deep dive</h1><p>Use one currency and unit throughout. Enter at least 3 years. Leave a box empty if the report does not give it.</p>
 <form id="s"></form><p><input id="co" placeholder="Company to analyse"><button id="go" type="button">Analyse</button></p><div id="out" aria-live="polite"></div>
 <h2>Private equity projects</h2><p>Sowing is money put in, harvest is money returned, value is what the remaining stake is worth on that date.</p>
 <form id="f"><input name="project" placeholder="Project" required><input name="day" type="date" required><select name="kind"><option>sowing</option><option>harvest</option><option>value</option></select><input name="amount" type="number" step="any" min="0" placeholder="Amount" required><button>Add entry</button></form><div class="wrap" id="pe"></div>
 <script>
+fetch("/auth/status").then(r=>r.ok?r.json():null).then(v=>{if(v?.google)document.getElementById("google-logout").hidden=false}).catch(()=>{});
+
 const $=s=>document.querySelector(s),n=v=>v==null?"n/a":v.toLocaleString("en-KE",{maximumFractionDigits:1});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const F={company:"Company",year:"Year",business:"Business section: what they sell and to whom",segments:"Revenue by product, e.g. Data=50; Voice=30",recurring_pct:"Recurring revenue %",retention_pct:"Net revenue retention %",revenue:"Revenue",gross_profit:"Gross profit",net_income:"Net income",operating_cash:"Operating cash flow",capex:"Capital spending",assets:"Total assets",liabilities:"Total liabilities"};
