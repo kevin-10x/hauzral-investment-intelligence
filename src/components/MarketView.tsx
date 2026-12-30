@@ -131,7 +131,7 @@ export function MarketView({
 
   function handleExportCSV() {
     downloadCSV(
-      "nse-market.csv",
+      import.meta.env.MODE === "render-preview" ? "nse-market-illustrative-sample.csv" : "nse-market.csv",
       ["ticker", "company", "sector", "price", "change_percent", "volume", "pe_ratio", "market_cap"],
       rows.map((r) => [
         r.ticker,
@@ -166,7 +166,7 @@ export function MarketView({
             Nairobi Securities Exchange
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-            {fetchedAt
+            {import.meta.env.MODE === "render-preview" ? "Illustrative sample figures only — not live NSE data." : fetchedAt
               ? `Last fetched ${new Date(fetchedAt * 1000).toLocaleString("en-KE")}. Exchange prices are delayed about 15 minutes.`
               : "16 tracked blue-chip equities across banking, telecom, consumer, energy, and investment."}
           </p>

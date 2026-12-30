@@ -5,7 +5,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
-      - run: pip install -r requirements.txt pytest httpx
-      - run: pytest -q
+      - uses: actions/setup-node@v4
+        with: {node-version: "24"}
+      - uses: oven-sh/setup-bun@v2
+        with: {bun-version: "1.5.0"}
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+      - run: bun run build:render
+      - run: bun run test:render
+      - run: bun run build

@@ -86,7 +86,7 @@ export function AutoExtractBar({
   const [citations, setCitations] = useState<CitationLink[]>([]);
 
   async function handleFileChange(file: File | undefined) {
-    if (!file) return;
+    if (import.meta.env.MODE === "render-preview" || !file) return;
     setError(null);
     if (file.size > MAX_FILE_BYTES) {
       setError("File must be 7 MB or smaller. Upload the key financial summary pages.");
@@ -112,6 +112,7 @@ export function AutoExtractBar({
   }
 
   async function runExtraction() {
+    if (import.meta.env.MODE === "render-preview") return;
     setError(null);
     setStatusNote(null);
     setCitations([]);
@@ -172,6 +173,8 @@ export function AutoExtractBar({
       setLoading(false);
     }
   }
+
+  if (import.meta.env.MODE === "render-preview") return <div className="panel p-4 text-sm">Automatic extraction is disabled in the read-only sample preview. No document is uploaded.</div>;
 
   return (
     <div className="panel p-4 sm:p-5 space-y-3 border-emerald-500/25 dark:border-[#10B981]/25">

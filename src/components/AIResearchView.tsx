@@ -131,6 +131,7 @@ export function AIResearchView({
 
   async function handleAnalyze(e?: FormEvent) {
     if (e) e.preventDefault();
+    if (import.meta.env.MODE === "render-preview") { setError("AI research is disabled in the read-only sample preview."); return; }
     if (!prompt.trim()) return;
     setError(null);
     setLoading(true);
@@ -176,8 +177,7 @@ export function AIResearchView({
           AI research desk
         </h2>
         <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-          Generate structured NSE research memos informed by your saved holdings, annual report
-          figures, and company statements.
+          {import.meta.env.MODE === "render-preview" ? "AI research is disabled in the read-only preview; no prompt or document is sent." : "Generate structured NSE research memos informed by your saved holdings, annual report figures, and company statements."}
         </p>
       </div>
 
@@ -238,7 +238,7 @@ export function AIResearchView({
           </div>
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || import.meta.env.MODE === "render-preview"}
             className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md bg-[#10B981] text-[#0B1120] hover:bg-emerald-400 transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}

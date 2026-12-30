@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { onAuthStateChanged, type User } from "firebase/auth";
+import type { User } from "firebase/auth";
 import {
   Activity,
   BarChart2,
@@ -22,7 +22,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { auth, logOut, signInWithGoogle } from "./firebase.ts";
+import { observeAuthState, logOut, signInWithGoogle } from "./firebase.ts";
 import {
   addProjectFlow,
   deleteCompanyStatement,
@@ -59,6 +59,8 @@ import { BacktestView } from "./components/BacktestView.tsx";
 import { PaperTradingView } from "./components/PaperTradingView.tsx";
 import { CalendarView } from "./components/CalendarView.tsx";
 import { SettingsView } from "./components/SettingsView.tsx";
+
+const PREVIEW = import.meta.env.MODE === "render-preview";
 
 type ResearchTab = "reports" | "deep" | "valuation";
 type PortfolioTab = "holdings" | "pe";
@@ -207,7 +209,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (currentUser) => {
+    const unsub = observeAuthState((currentUser) => {
       setUser(currentUser);
       setAuthReady(true);
       if (currentUser) {
@@ -323,7 +325,7 @@ export function App() {
               <div className="text-emerald-600 dark:text-[#10B981]">Cloud sync active</div>
             </div>
           ) : (
-            <div>Sign in with Google to save private holdings and research across devices.</div>
+            <div>{PREVIEW ? "Private account access is disabled in this sample preview." : "Sign in with Google to save private holdings and research across devices."}</div>
           )}
         </div>
       </aside>
@@ -446,13 +448,16 @@ export function App() {
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md bg-[#10B981] text-[#0B1120] hover:bg-emerald-400 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <LogIn className="w-3.5 h-3.5" />
-                Sign in with Google
+                {PREVIEW ? "Google sign-in unavailable in preview" : "Sign in with Google"}
               </button>
             )}
           </div>
         </header>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8 max-w-7xl w-full mx-auto space-y-6">
+          {PREVIEW && <div role="status" className="rounded-md border border-amber-300 bg-amber-50 text-amber-900 px-4 py-3 text-sm">
+            <strong>Protected, read-only sample-data preview.</strong> All figures are illustrative fixtures, not current NSE prices or investment advice. Google sign-in, private data storage, AI services, live market data and trading are disabled pending verification.
+          </div>}
           {authError && (
             <div
               role="alert"

@@ -31,6 +31,7 @@ export function SettingsView({
     const payload = {
       exportedAt: new Date().toISOString(),
       account: user?.email ?? "local",
+      samplePreview: import.meta.env.MODE === "render-preview",
       holdings,
       watchlist: Array.from(watchlist),
       financials,
@@ -41,7 +42,7 @@ export function SettingsView({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "hauzral-invest-backup.json";
+    a.download = import.meta.env.MODE === "render-preview" ? "hauzral-invest-sample.json" : "hauzral-invest-backup.json";
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -95,7 +96,7 @@ export function SettingsView({
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-4">
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              Sign in with Google to enable private cloud persistence isolated to your account.
+              {import.meta.env.MODE === "render-preview" ? "Google sign-in and private account storage are disabled in the read-only preview." : "Sign in with Google to enable private cloud persistence isolated to your account."}
             </p>
             <button
               type="button"
@@ -110,9 +111,7 @@ export function SettingsView({
         <div className="flex items-start gap-2.5 pt-3 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400">
           <ShieldCheck className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
           <span>
-            Each verified Google account stores holdings, watchlist tickers, annual reports, company
-            statements, and private equity flows in isolated per-user records enforced by Firestore
-            security rules.
+            {import.meta.env.MODE === "render-preview" ? "The preview does not read or write Firestore data. Production rules and individual Google account isolation must be verified before enabling private storage." : "Each verified Google account stores holdings, watchlist tickers, annual reports, company statements, and private equity flows in isolated per-user records enforced by Firestore security rules."}
           </span>
         </div>
       </section>

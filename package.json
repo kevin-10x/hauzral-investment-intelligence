@@ -7,7 +7,10 @@
     "dev": "node server.ts",
     "build": "vite build",
     "start": "node server.ts",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "build:render": "vite build --mode render-preview",
+    "start:render": "node render-preview.mjs",
+    "test:render": "node --test tests/render-preview.test.mjs"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
