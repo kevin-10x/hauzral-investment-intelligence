@@ -1,3 +1,4 @@
+import { authorizedFetch } from "../firebase.ts";
 import { useMemo, useState, type FormEvent } from "react";
 import { Brain, Loader2, Send } from "lucide-react";
 import {
@@ -135,7 +136,7 @@ export function AIResearchView({
     setError(null);
     setLoading(true);
     try {
-      const res = await fetch("/api/ai/research", {
+      const res = await authorizedFetch("/api/ai/research", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

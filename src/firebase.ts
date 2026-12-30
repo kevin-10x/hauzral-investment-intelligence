@@ -1,6 +1,6 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from "firebase/auth";
-import { doc, getDocFromServer, getFirestore } from "firebase/firestore";
+import { getFirestore } from "firebase/firestore";
 import firebaseConfig from "../firebase-applet-config.json";
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
@@ -19,16 +19,14 @@ export async function logOut() {
   return signOut(auth);
 }
 
-async function testConnection() {
-  try {
-    await getDocFromServer(doc(db, "test", "connection"));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes("the client is offline")) {
-      console.error("Please check your Firebase configuration.");
-    }
-  }
-}
-
-if (typeof window !== "undefined") {
-  void testConnection();
+// Only same-origin application APIs receive the Firebase ID token.
+export async function authorizedFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  if (!path.startsWith("/api/") || path.startsWith("//")) throw new Error("Invalid API path");
+  const u = auth.currentUser;
+  if (!u) throw new Error("Google sign-in required.");
+  const token = await u.getIdToken();
+  if (auth.currentUser !== u) throw new Error("Account changed.");
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", "Bearer " + token);
+  return fetch(path, {...init, headers, redirect:"error", cache:"no-store"});
 }

@@ -1,22 +1,16 @@
+# Safe configuration for a FREE Docker service. Existing service is managed in
+# Render dashboard; do not provision a new service or disk.
 services:
   - type: web
     name: hauzral-investment-intelligence
     runtime: docker
-    plan: starter
+    plan: free
     branch: main
     healthCheckPath: /health
-    disk:
-      name: investment-data
-      mountPath: /data
-      sizeGB: 1
     envVars:
-      - key: MULTI_USER
-        value: "1"
-      - key: ACCOUNT_DIR
-        value: /data/accounts
-      - key: DB_PATH
-        value: /data/hauzral.db
-      - key: CACHE_SECONDS
-        value: "900"
-      - key: OANOR_API_KEY
+      - key: ALLOWED_EMAILS
         sync: false
+      - key: ENABLE_OANOR
+        value: "0"
+      - key: ENABLE_GEMINI
+        value: "0"

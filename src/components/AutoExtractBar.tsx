@@ -1,3 +1,4 @@
+import { authorizedFetch } from "../firebase.ts";
 import { useRef, useState } from "react";
 import { FileUp, Globe, Loader2, Sparkles, X } from "lucide-react";
 
@@ -129,7 +130,7 @@ export function AutoExtractBar({
 
     setLoading(true);
     try {
-      const response = await fetch("/api/ai/extract-financials", {
+      const response = await authorizedFetch("/api/ai/extract-financials", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
