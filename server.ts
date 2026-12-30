@@ -1,4 +1,4 @@
-import crypto from "node:crypto";
+import { authMiddleware, providerGate, allowedEmails } from "./server-auth.ts";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -87,27 +87,6 @@ function getGeminiClient(): GoogleGenAI {
   });
 }
 
-function safeEqualText(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, "utf8");
-  const bufB = Buffer.from(b, "utf8");
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
-}
-
-function decodeBasicAuth(header: string | undefined): { user: string; pass: string } | null {
-  if (!header) return null;
-  const idx = header.indexOf(" ");
-  if (idx === -1) return null;
-  const scheme = header.slice(0, idx);
-  const token = header.slice(idx + 1).trim();
-  if (scheme.toLowerCase() !== "basic" || !token) return null;
-  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(token) || token.length % 4 !== 0) return null;
-  const decoded = Buffer.from(token, "base64").toString("utf8");
-  const colonIdx = decoded.indexOf(":");
-  if (colonIdx === -1) return null;
-  return { user: decoded.slice(0, colonIdx), pass: decoded.slice(colonIdx + 1) };
-}
-
 function recordPrices(quotes: Quote[]): void {
   const day = new Date().toISOString().slice(0, 10);
   for (const q of quotes) {
@@ -190,28 +169,25 @@ function formatIcsDate(date: Date): string {
 
 async function startServer(): Promise<void> {
   const app = express();
-  app.use(express.json({ limit: "12mb" }));
-
-  // Optional shared password gate only when APP_PASSWORD is explicitly configured.
-  app.use((req: Request, res: Response, next: NextFunction) => {
-    const password = process.env.APP_PASSWORD;
-    if (password && req.path !== "/health") {
-      const creds = decodeBasicAuth(req.headers.authorization);
-      const given = creds ? creds.pass : "";
-      if (!safeEqualText(given, password)) {
-        res.setHeader("WWW-Authenticate", "Basic");
-        res.status(401).type("text/plain").send("Password required");
-        return;
-      }
-    }
+  app.disable("x-powered-by");
+  app.use((_req, res, next) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
     next();
   });
+  app.use("/api", authMiddleware());
+  app.get("/api/session", (_req, res) => { res.json({uid: res.locals.uid}); });
+  // Auth is checked before parsing document uploads or calling providers.
+  const marketGate = providerGate("ENABLE_OANOR", 2);
+  const aiGate = providerGate("ENABLE_GEMINI", 5);
 
   app.get("/health", (_req: Request, res: Response) => {
-    res.json({ status: "ok" });
+    res.status(allowedEmails().size && !process.env.FIREBASE_AUTH_EMULATOR_HOST ? 200 : 503).json({ status: allowedEmails().size && !process.env.FIREBASE_AUTH_EMULATOR_HOST ? "ok" : "not configured" });
   });
 
-  app.get("/api/market", async (_req: Request, res: Response, next: NextFunction) => {
+  app.get("/api/market", marketGate, async (_req: Request, res: Response, next: NextFunction) => {
     try {
       const quotes = await fetchQuotes();
       res.json({ fetched_at: cache.at, quotes });
@@ -269,7 +245,7 @@ async function startServer(): Promise<void> {
   });
 
   // Server-side Gemini AI Research endpoint using the Interactions API
-  app.post("/api/ai/research", async (req: Request, res: Response, next: NextFunction) => {
+  app.post("/api/ai/research", aiGate, express.json({limit:"64kb"}), async (req: Request, res: Response, next: NextFunction) => {
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const ticker = typeof body.ticker === "string" ? body.ticker.trim().toUpperCase().slice(0, 12) : "";
@@ -339,12 +315,12 @@ async function startServer(): Promise<void> {
         );
         return;
       }
-      next(new HttpError(502, message));
+      next(new HttpError(502, "Provider unavailable."));
     }
   });
 
   // Server-side automatic extraction for Annual Reports & Deep Dive statements
-  app.post("/api/ai/extract-financials", async (req: Request, res: Response, next: NextFunction) => {
+  app.post("/api/ai/extract-financials", aiGate, express.json({limit:"12mb"}), async (req: Request, res: Response, next: NextFunction) => {
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const mode = body.mode === "deep" ? "deep" : "research";
@@ -634,7 +610,7 @@ async function startServer(): Promise<void> {
         );
         return;
       }
-      next(new HttpError(502, message));
+      next(new HttpError(502, "Provider unavailable."));
     }
   });
 
@@ -645,6 +621,7 @@ async function startServer(): Promise<void> {
   const distDir = path.join(__dirname, "dist");
   const isProd = process.env.NODE_ENV === "production" && fs.existsSync(path.join(distDir, "index.html"));
 
+  if (process.env.NODE_ENV === "production" && !isProd) throw new Error("Missing compiled application");
   if (isProd) {
     app.use(express.static(distDir));
     app.use((req: Request, res: Response, next: NextFunction) => {
@@ -672,7 +649,7 @@ async function startServer(): Promise<void> {
       res.status(400).json({ detail: "Invalid JSON payload." });
       return;
     }
-    console.error(err);
+    console.error("Request failed");
     res.status(500).json({ detail: "Internal server error" });
   });
 

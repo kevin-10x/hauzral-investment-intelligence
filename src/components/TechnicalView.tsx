@@ -1,3 +1,4 @@
+import { authorizedFetch } from "../firebase.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CandlestickSeries,
@@ -67,7 +68,7 @@ export function TechnicalView({ quotes, dark, initialTicker = "SCOM" }: Technica
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/history/${encodeURIComponent(ticker)}`)
+    authorizedFetch(`/api/history/${encodeURIComponent(ticker)}`)
       .then((r) => (r.ok ? r.json() : []))
       .then((rows) => {
         if (cancelled) return;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { onAuthStateChanged, type User } from "firebase/auth";
+import { onIdTokenChanged, type User } from "firebase/auth";
 import {
   Activity,
   BarChart2,
@@ -22,7 +22,8 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { auth, logOut, signInWithGoogle } from "./firebase.ts";
+import { sessionGuard } from "./lib/sessionGuard.ts";
+import { auth, logOut, signInWithGoogle, authorizedFetch } from "./firebase.ts";
 import {
   addProjectFlow,
   deleteCompanyStatement,
@@ -35,6 +36,7 @@ import {
   saveHolding,
   syncUserProfile,
   toggleWatchlist,
+  verifyEntitlement,
 } from "./lib/store.ts";
 import type {
   CompanyStatement,
@@ -115,7 +117,7 @@ function getInitialDark(): boolean {
 }
 
 async function fetchMarketQuotes(): Promise<MarketResponse> {
-  const res = await fetch("/api/market");
+  const res = await authorizedFetch("/api/market");
   const json = (await res.json()) as {
     fetched_at?: number;
     quotes?: Quote[];
@@ -131,6 +133,43 @@ async function fetchMarketQuotes(): Promise<MarketResponse> {
 }
 
 export function App() {
+  const [session, setSession] = useState<{user: User; generation: number} | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(true);
+  useEffect(() => {
+    const guard = sessionGuard();
+    const unsubscribe = onIdTokenChanged(auth, async (u) => {
+      const g = guard.begin();
+      setSession(null);
+      setBusy(Boolean(u));
+      setError("");
+      if (!u) return;
+      try {
+        const res = await authorizedFetch("/api/session");
+        const body = await res.json();
+        if (!res.ok || body.uid !== u.uid) throw new Error("This Google account is not authorized.");
+        // The app-specific entitlement is mandatory before any private access.
+        await verifyEntitlement(u);
+        if (guard.current(g) && auth.currentUser === u) setSession({user:u,generation:g});
+      } catch {
+        if (guard.current(g)) setError("Sign-in not authorized, or access is not configured.");
+      } finally {
+        if (guard.current(g)) setBusy(false);
+      }
+    });
+    return () => { guard.close(); unsubscribe(); };
+  }, []);
+  if (session) return <Dashboard key={session.generation + ":" + session.user.uid} user={session.user} />;
+  return <main className="min-h-screen bg-[#0B1120] text-white flex items-center justify-center p-6"><section className="max-w-md bg-[#172033] rounded-xl p-8 space-y-4">
+    <h1 className="text-2xl font-bold">Hauzral Investment Intelligence</h1>
+    <p>Your private investment research workspace. Google sign-in is required.</p>
+    {error && <p role="alert">{error}</p>}
+    {busy ? <p>Checking sign-in…</p> : <button className="bg-emerald-600 px-4 py-2 rounded" onClick={async () => { try { await signInWithGoogle(); } catch { setError("Google sign-in cancelled or unavailable."); } }}>Sign in with Google</button>}
+    {auth.currentUser && <button className="block underline" onClick={() => void logOut()}>Sign out</button>}
+  </section></main>;
+}
+
+function Dashboard({user}: {user: User}) {
   const [routeInit] = useState(initialRoute);
   const [view, setView] = useState<ViewKey>(routeInit.view);
   const [researchTab, setResearchTab] = useState<ResearchTab>(routeInit.researchTab);
@@ -138,8 +177,7 @@ export function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [dark, setDark] = useState<boolean>(getInitialDark);
 
-  const [authReady, setAuthReady] = useState(false);
-  const [user, setUser] = useState<User | null>(null);
+  const authReady = true;
   const [authError, setAuthError] = useState<string | null>(null);
   const [dataLoading, setDataLoading] = useState(false);
 
@@ -158,7 +196,7 @@ export function App() {
   const [selectedAITicker, setSelectedAITicker] = useState("SCOM");
 
   const marketQuery = useQuery({
-    queryKey: ["nse-market"],
+    queryKey: ["nse-market", user.uid],
     queryFn: fetchMarketQuotes,
     staleTime: 15 * 60 * 1000,
     retry: false,
@@ -191,9 +229,11 @@ export function App() {
   }, []);
 
   const reloadUserData = useCallback(async (uid: string) => {
+    if (auth.currentUser?.uid !== uid) return;
     setDataLoading(true);
     try {
       const data = await loadAccountData(uid);
+      if (auth.currentUser?.uid !== uid) return;
       setHoldings(data.holdings);
       setWatchlist(data.watchlist);
       setFinancials(data.financials);
@@ -207,24 +247,15 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-      setAuthReady(true);
-      if (currentUser) {
-        void (async () => {
-          await syncUserProfile(currentUser);
-          await reloadUserData(currentUser.uid);
-        })();
-      } else {
-        setHoldings([]);
-        setWatchlist(new Set());
-        setFinancials([]);
-        setStatements([]);
-        setFlows([]);
-      }
-    });
-    return unsub;
-  }, [reloadUserData]);
+    let active = true;
+    void (async () => {
+      try {
+        await syncUserProfile(user);
+        if (active && auth.currentUser === user) await reloadUserData(user.uid);
+      } catch { if (active) setAuthError("Could not load private account data."); }
+    })();
+    return () => { active = false; };
+  }, [reloadUserData, user]);
 
   async function handleSignIn() {
     setAuthError(null);

@@ -5,7 +5,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
-      - run: pip install -r requirements.txt pytest httpx
-      - run: pytest -q
+      - uses: actions/setup-node@v4
+        with: {node-version: "24"}
+      - uses: actions/setup-java@v4
+        with: {distribution: "temurin", java-version: "21"}
+      - uses: oven-sh/setup-bun@v2
+        with: {bun-version: "1.5.0"}
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+      - run: bun run build
+      - run: node --test tests/auth.test.mjs
+      - run: node_modules/.bin/firebase emulators:exec --config firebase.emulator.json --project demo-hauzral-rules --only firestore 'node --test tests/rules.test.mjs'

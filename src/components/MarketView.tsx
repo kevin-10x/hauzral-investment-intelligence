@@ -1,3 +1,4 @@
+import { authorizedFetch } from "../firebase.ts";
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Download, RefreshCw, Search, Star, X } from "lucide-react";
 import {
@@ -115,7 +116,7 @@ export function MarketView({
     setSelectedTicker(ticker);
     setHistoryLoading(true);
     try {
-      const res = await fetch(`/api/history/${encodeURIComponent(ticker)}`);
+      const res = await authorizedFetch(`/api/history/${encodeURIComponent(ticker)}`);
       if (res.ok) {
         const data = (await res.json()) as Array<{ day: string; price: number }>;
         setHistory(data);

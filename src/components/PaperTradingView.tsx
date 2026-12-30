@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { RotateCcw } from "lucide-react";
 import { TRACKED_TICKERS, type Quote } from "../types.ts";
 import { fmtKES, fmtNum, fmtPct } from "../lib/finance.ts";
@@ -26,7 +26,6 @@ interface PaperState {
   orders: PaperOrder[];
 }
 
-const STORAGE_KEY = "hauzral-paper-trading-v1";
 const STARTING_CASH = 1_000_000;
 const DEFAULT_REF_PRICES: Record<string, number> = {
   SCOM: 24.5,
@@ -48,17 +47,6 @@ const DEFAULT_REF_PRICES: Record<string, number> = {
 };
 
 function loadInitialState(): PaperState {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as PaperState;
-      if (typeof parsed.cash === "number" && Array.isArray(parsed.positions)) {
-        return parsed;
-      }
-    }
-  } catch {
-    // ignore storage errors
-  }
   return { cash: STARTING_CASH, positions: [], orders: [] };
 }
 
@@ -69,14 +57,6 @@ export function PaperTradingView({ quotes }: { quotes: Quote[] }) {
   const [shares, setShares] = useState("100");
   const [feePct, setFeePct] = useState("1.76");
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // ignore storage errors
-    }
-  }, [state]);
 
   const quoteMap = useMemo(() => new Map(quotes.map((q) => [q.ticker, q.price])), [quotes]);
   const getPrice = (t: string) => quoteMap.get(t) ?? DEFAULT_REF_PRICES[t] ?? 25;
@@ -182,7 +162,7 @@ export function PaperTradingView({ quotes }: { quotes: Quote[] }) {
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
             Practice NSE trade execution with KES 1,000,000 virtual capital and estimated Kenyan
-            brokerage fees (saved locally in this browser).
+            brokerage fees (session-only simulation; resets at sign-out or refresh).
           </p>
         </div>
         <button

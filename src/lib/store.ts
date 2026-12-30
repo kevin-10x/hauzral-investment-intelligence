@@ -4,6 +4,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
   limit,
   query,
@@ -13,7 +14,7 @@ import {
   where,
 } from "firebase/firestore";
 import type { User } from "firebase/auth";
-import { db } from "../firebase.ts";
+import { db, auth } from "../firebase.ts";
 import { handleFirestoreError, OperationType } from "../firestoreErrors.ts";
 import {
   DATE_REGEX,
@@ -423,4 +424,9 @@ export async function deleteProjectFlow(uid: string, flowId: string): Promise<vo
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
+}
+
+export async function verifyEntitlement(user: User): Promise<void> {
+  const snap = await getDocFromServer(doc(db, "investmentAccess", user.uid));
+  if (auth.currentUser !== user || !snap.exists() || snap.data().email !== user.email || snap.data().enabled !== true) throw new Error("App access not configured");
 }
