@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hauzral Invest</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f6f5;--ink:#10262b;--line:#c5d3d1;--up:#08775a;--down:#b3362c}
+@media(prefers-color-scheme:dark){:root{--bg:#0f2227;--ink:#e6efed;--line:#2c474d;--up:#4fd1a5;--down:#ff8a7d}}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;max-width:900px;margin:auto;padding:16px;font-variant-numeric:tabular-nums}
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+td:first-child,th:first-child{text-align:left}th{cursor:pointer}input,button{font:inherit;padding:7px;margin:0 6px 6px 0}.u{color:var(--up)}.d{color:var(--down)}
+</style>
+<h1>Hauzral Invest</h1><p><a href="/deep">Company deep dive and private equity</a></p><p id="status" role="status">Loading NSE quotes…</p>
+<input id="find" placeholder="Search ticker or company" aria-label="Search"><input id="pe" type="number" placeholder="Maximum P/E" aria-label="Maximum P/E">
+<div class="wrap"><table id="market"></table></div>
+<h2>My portfolio</h2>
+<form id="add"><input name="ticker" placeholder="Ticker" required><input name="shares" type="number" step="any" min="0" placeholder="Shares (0 removes)" required><input name="cost" type="number" step="any" min="0" placeholder="Cost per share" required><button>Save holding</button></form>
+<div class="wrap"><table id="mine"></table></div><p id="total"></p>
+<h2>Annual reports to download</h2><ul id="due"></ul><p><a href="/reminders.ics">Add yearly reminders to my calendar</a></p>
+<h2>Company research</h2><p>Enter per-share figures in KES from a company’s annual report.</p>
+<form id="fin"><input name="ticker" placeholder="Ticker" required><input name="year" type="number" placeholder="Year" required><input name="eps" type="number" step="any" placeholder="Earnings per share" required><input name="bvps" type="number" step="any" placeholder="Book value per share" required><input name="dps" type="number" step="any" min="0" placeholder="Dividend per share" required><input name="source" placeholder="Source (report, page)" minlength="3" required><button>Save figures</button></form>
+<div class="wrap"><table id="res"></table></div><p><button id="csv" type="button">Download market CSV</button></p>
+<script>
+let all=[],sort="market_cap",dir=-1;
+const $=s=>document.querySelector(s),n=v=>v==null?"n/a":v.toLocaleString("en-KE",{maximumFractionDigits:2});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+const sign=v=>v>0?"u":v<0?"d":"";
+function draw(){
+ const f=$("#find").value.toLowerCase(),max=+$("#pe").value;
+ const rows=all.filter(q=>(q.ticker+q.company).toLowerCase().includes(f)&&(!max||(q.pe_ratio>0&&q.pe_ratio<=max)))
+  .sort((a,b)=>((a[sort]??-Infinity)>(b[sort]??-Infinity)?1:-1)*dir);
+ $("#market").innerHTML="<tr>"+[["ticker","Ticker"],["price","Price (KES)"],["change_percent","Change %"],["volume","Volume"],["pe_ratio","P/E"],["market_cap","Market cap"]].map(([k,l])=>`<th data-k="${k}">${l}</th>`).join("")+"</tr>"+
+ rows.map(q=>`<tr><td title="${esc(q.company)}">${esc(q.ticker)}</td><td>${n(q.price)}</td><td class="${sign(q.change_percent)}">${n(q.change_percent)}</td><td>${n(q.volume)}</td><td>${n(q.pe_ratio)}</td><td>${n(q.market_cap)}</td></tr>`).join("");
+}
+async function get(u){const r=await fetch(u),j=await r.json();if(!r.ok)throw Error(j.detail);return j}
+async function load(){
+ try{const m=await get("/api/market");all=m.quotes;draw();
+  $("#status").textContent="Fetched "+new Date(m.fetched_at*1000).toLocaleString()+". Exchange prices are delayed about 15 minutes.";
+  const p=await get("/api/portfolio");
+  $("#mine").innerHTML="<tr><th>Ticker</th><th>Shares</th><th>Cost</th><th>Price</th><th>Value</th><th>Gain</th></tr>"+p.map(h=>`<tr><td>${esc(h.ticker)}</td><td>${n(h.shares)}</td><td>${n(h.cost)}</td><td>${n(h.price)}</td><td>${n(h.value)}</td><td class="${sign(h.gain)}">${n(h.gain)}</td></tr>`).join("");
+  $("#total").textContent=p.length?"Total value: KES "+n(p.reduce((s,h)=>s+(h.value||0),0)):"Add your first holding above.";
+  const r=await get("/api/research");
+  $("#res").innerHTML="<tr><th>Ticker</th><th>Year</th><th>P/E</th><th>P/B</th><th>Return on equity %</th><th>Dividend yield %</th><th>Warnings</th></tr>"+r.map(x=>`<tr><td title="${esc(x.source)}">${esc(x.ticker)}</td><td>${x.year}</td><td>${n(x.pe)}</td><td>${n(x.pb)}</td><td>${n(x.roe)}</td><td>${n(x.yield)}</td><td class="d">${x.flags.join(", ")}</td></tr>`).join("");
+ }catch(e){$("#status").textContent=e.message}
+}
+$("#find").oninput=$("#pe").oninput=draw;
+$("#market").onclick=e=>{const k=e.target.dataset.k;if(k){dir=k===sort?-dir:-1;sort=k;draw()}};
+$("#add").onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+ const r=await fetch("/api/holdings",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)});
+ if(!r.ok){alert("Could not save. Check the ticker and numbers.");return}e.target.reset();load()};
+$("#fin").onsubmit=async e=>{e.preventDefault();const f=e.target,r=await fetch("/api/financials",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(new FormData(f)))});
+ if(!r.ok){alert("Could not save. Check the ticker and figures.");return}f.reset();load()};
+$("#csv").onclick=()=>{const k=["ticker","company","price","change_percent","volume","pe_ratio","market_cap"];
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([[k,...all.map(q=>k.map(x=>q[x]??""))].map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n")],{type:"text/csv"}));a.download="nse-market.csv";a.click()};
+async function remind(){const d=await get("/api/reminders");
+ $("#due").innerHTML=d.length?d.map(x=>`<li>${x.ticker}: figures for ${x.due} are due${x.have?` (you have ${x.have})`:""}. <a target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(x.ticker+" Kenya annual report "+x.due)}">Find report</a></li>`).join(""):"<li>All companies are up to date.</li>";}
+$("#fin").addEventListener("submit",()=>setTimeout(remind,1000));
+remind();setInterval(remind,3600000);
+load();setInterval(load,900000);
+</script></html>
