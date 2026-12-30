@@ -1,0 +1,301 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private authenticated user profile stored strictly per account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 320
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "email", "displayName", "photoURL", "createdAt", "updatedAt"]
+    },
+    "Holding": {
+      "title": "Portfolio Holding",
+      "description": "A user's equity holding on the Nairobi Securities Exchange.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ticker": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 10,
+          "pattern": "^[A-Z]{2,10}$"
+        },
+        "shares": {
+          "type": "number"
+        },
+        "cost": {
+          "type": "number"
+        },
+        "targetPrice": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "ticker", "shares", "cost", "createdAt", "updatedAt"]
+    },
+    "WatchlistItem": {
+      "title": "Watchlist Item",
+      "description": "A starred NSE ticker on a user's private watchlist.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ticker": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 10,
+          "pattern": "^[A-Z]{2,10}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "ticker", "createdAt", "updatedAt"]
+    },
+    "FinancialRecord": {
+      "title": "Annual Report Financial Record",
+      "description": "Per-share annual report figures in KES for a tracked NSE company and year.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ticker": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 10,
+          "pattern": "^[A-Z]{2,10}$"
+        },
+        "year": {
+          "type": "integer"
+        },
+        "eps": {
+          "type": "number"
+        },
+        "bvps": {
+          "type": "number"
+        },
+        "dps": {
+          "type": "number"
+        },
+        "source": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "ticker", "year", "eps", "bvps", "dps", "source", "createdAt", "updatedAt"]
+    },
+    "CompanyStatement": {
+      "title": "Company Deep Dive Statement",
+      "description": "Multi-year financial statement record for moat, margin, cash flow, and segment analysis.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "company": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "year": {
+          "type": "integer"
+        },
+        "business": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "segments": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "recurringPct": {
+          "type": "number"
+        },
+        "retentionPct": {
+          "type": "number"
+        },
+        "revenue": {
+          "type": "number"
+        },
+        "grossProfit": {
+          "type": "number"
+        },
+        "netIncome": {
+          "type": "number"
+        },
+        "operatingCash": {
+          "type": "number"
+        },
+        "capex": {
+          "type": "number"
+        },
+        "assets": {
+          "type": "number"
+        },
+        "liabilities": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "company",
+        "year",
+        "business",
+        "segments",
+        "revenue",
+        "netIncome",
+        "operatingCash",
+        "capex",
+        "assets",
+        "liabilities",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProjectFlow": {
+      "title": "Private Equity Cash Flow",
+      "description": "Dated sowing, harvest, or valuation entry for a private equity project.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "day": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["sowing", "harvest", "value"]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "project", "day", "kind", "amount", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/{docId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private owner-only profile document containing user email and display metadata."
+    },
+    "/users/{userId}/holdings/{ticker}": {
+      "schema": { "$ref": "#/entities/Holding" },
+      "description": "Per-account NSE portfolio holdings keyed by uppercase ticker."
+    },
+    "/users/{userId}/watchlist/{ticker}": {
+      "schema": { "$ref": "#/entities/WatchlistItem" },
+      "description": "Per-account starred NSE watchlist tickers."
+    },
+    "/users/{userId}/financials/{recordId}": {
+      "schema": { "$ref": "#/entities/FinancialRecord" },
+      "description": "Per-account annual report per-share figures keyed by TICKER_YEAR."
+    },
+    "/users/{userId}/statements/{recordId}": {
+      "schema": { "$ref": "#/entities/CompanyStatement" },
+      "description": "Per-account multi-year company deep dive financial statements."
+    },
+    "/users/{userId}/flows/{flowId}": {
+      "schema": { "$ref": "#/entities/ProjectFlow" },
+      "description": "Per-account private equity project cash flows and valuations."
+    }
+  }
+}

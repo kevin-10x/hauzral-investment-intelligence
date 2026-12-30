@@ -1,0 +1,297 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Primitives ---
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTicker(ticker) {
+      return ticker is string && ticker.size() >= 2 && ticker.size() <= 10 && ticker.matches('^[A-Z]{2,10}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function hasValidTimestampsOnCreate(data) {
+      return data.createdAt == request.time && data.updatedAt == request.time;
+    }
+
+    function hasValidTimestampsOnUpdate(data) {
+      return data.createdAt == existing().createdAt && data.updatedAt == request.time;
+    }
+
+    function isOptionalNumber(data, field, minVal, maxVal) {
+      return !(field in data)
+        || data[field] == null
+        || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data)
+        || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 320
+        && data.displayName is string
+        && data.displayName.size() <= 120
+        && data.photoURL is string
+        && data.photoURL.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHolding(data, ticker) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidTicker(data.ticker)
+        && data.ticker == ticker
+        && data.shares is number
+        && data.shares > 0
+        && data.shares <= 1000000000000
+        && data.cost is number
+        && data.cost >= 0
+        && data.cost <= 1000000000
+        && isOptionalNumber(data, 'targetPrice', 0, 1000000000)
+        && isOptionalString(data, 'note', 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWatchlistItem(data, ticker) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidTicker(data.ticker)
+        && data.ticker == ticker
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFinancialRecord(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidTicker(data.ticker)
+        && data.year is int
+        && data.year >= 2000
+        && data.year <= 2100
+        && data.eps is number
+        && data.eps >= -1000000000
+        && data.eps <= 1000000000
+        && data.bvps is number
+        && data.bvps >= -1000000000
+        && data.bvps <= 1000000000
+        && data.dps is number
+        && data.dps >= 0
+        && data.dps <= 1000000000
+        && data.source is string
+        && data.source.size() >= 3
+        && data.source.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanyStatement(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.company is string
+        && data.company.size() >= 1
+        && data.company.size() <= 64
+        && data.year is int
+        && data.year >= 2000
+        && data.year <= 2100
+        && data.business is string
+        && data.business.size() <= 2000
+        && data.segments is string
+        && data.segments.size() <= 1000
+        && isOptionalNumber(data, 'recurringPct', 0, 100)
+        && isOptionalNumber(data, 'retentionPct', 0, 10000)
+        && data.revenue is number
+        && data.revenue > 0
+        && data.revenue <= 1000000000000000
+        && isOptionalNumber(data, 'grossProfit', -1000000000000000, 1000000000000000)
+        && data.netIncome is number
+        && data.netIncome >= -1000000000000000
+        && data.netIncome <= 1000000000000000
+        && data.operatingCash is number
+        && data.operatingCash >= -1000000000000000
+        && data.operatingCash <= 1000000000000000
+        && data.capex is number
+        && data.capex >= 0
+        && data.capex <= 1000000000000000
+        && data.assets is number
+        && data.assets > 0
+        && data.assets <= 1000000000000000
+        && data.liabilities is number
+        && data.liabilities >= 0
+        && data.liabilities <= 1000000000000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProjectFlow(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.project is string
+        && data.project.size() >= 1
+        && data.project.size() <= 120
+        && data.day is string
+        && data.day.size() == 10
+        && data.day.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.kind is string
+        && data.kind in ['sowing', 'harvest', 'value']
+        && data.amount is number
+        && data.amount > 0
+        && data.amount <= 1000000000000000
+        && isOptionalString(data, 'note', 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Strictly Isolated User Account Subcollections ---
+    match /users/{userId}/profile/{docId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(docId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && docId == 'info'
+        && incoming().keys().hasAll(['ownerId', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && isValidUserProfile(incoming())
+        && incoming().email == request.auth.token.email
+        && hasValidTimestampsOnCreate(incoming());
+      allow update: if isValidUserProfile(incoming())
+        && isOwner(userId)
+        && isValidId(userId)
+        && docId == 'info'
+        && incoming().ownerId == existing().ownerId
+        && incoming().email == request.auth.token.email
+        && hasValidTimestampsOnUpdate(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'email', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId) && docId == 'info';
+    }
+
+    match /users/{userId}/holdings/{ticker} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidTicker(ticker);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidTicker(ticker)
+        && incoming().keys().hasAll(['ownerId', 'ticker', 'shares', 'cost', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'ticker', 'shares', 'cost', 'targetPrice', 'note', 'createdAt', 'updatedAt'])
+        && isValidHolding(incoming(), ticker)
+        && hasValidTimestampsOnCreate(incoming());
+      allow update: if isValidHolding(incoming(), ticker)
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidTicker(ticker)
+        && incoming().ownerId == existing().ownerId
+        && incoming().ticker == existing().ticker
+        && hasValidTimestampsOnUpdate(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['shares', 'cost', 'targetPrice', 'note', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidTicker(ticker);
+    }
+
+    match /users/{userId}/watchlist/{ticker} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidTicker(ticker);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidTicker(ticker)
+        && incoming().keys().hasAll(['ownerId', 'ticker', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'ticker', 'createdAt', 'updatedAt'])
+        && isValidWatchlistItem(incoming(), ticker)
+        && hasValidTimestampsOnCreate(incoming());
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidTicker(ticker);
+    }
+
+    match /users/{userId}/financials/{recordId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(recordId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(recordId)
+        && incoming().keys().hasAll(['ownerId', 'ticker', 'year', 'eps', 'bvps', 'dps', 'source', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'ticker', 'year', 'eps', 'bvps', 'dps', 'source', 'createdAt', 'updatedAt'])
+        && isValidFinancialRecord(incoming())
+        && hasValidTimestampsOnCreate(incoming());
+      allow update: if isValidFinancialRecord(incoming())
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(recordId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().ticker == existing().ticker
+        && incoming().year == existing().year
+        && hasValidTimestampsOnUpdate(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['eps', 'bvps', 'dps', 'source', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(recordId);
+    }
+
+    match /users/{userId}/statements/{recordId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(recordId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(recordId)
+        && incoming().keys().hasAll(['ownerId', 'company', 'year', 'business', 'segments', 'revenue', 'netIncome', 'operatingCash', 'capex', 'assets', 'liabilities', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'company', 'year', 'business', 'segments', 'recurringPct', 'retentionPct', 'revenue', 'grossProfit', 'netIncome', 'operatingCash', 'capex', 'assets', 'liabilities', 'createdAt', 'updatedAt'])
+        && isValidCompanyStatement(incoming())
+        && hasValidTimestampsOnCreate(incoming());
+      allow update: if isValidCompanyStatement(incoming())
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(recordId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().company == existing().company
+        && incoming().year == existing().year
+        && hasValidTimestampsOnUpdate(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['business', 'segments', 'recurringPct', 'retentionPct', 'revenue', 'grossProfit', 'netIncome', 'operatingCash', 'capex', 'assets', 'liabilities', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(recordId);
+    }
+
+    match /users/{userId}/flows/{flowId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(flowId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(flowId)
+        && incoming().keys().hasAll(['ownerId', 'project', 'day', 'kind', 'amount', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'project', 'day', 'kind', 'amount', 'note', 'createdAt', 'updatedAt'])
+        && isValidProjectFlow(incoming())
+        && hasValidTimestampsOnCreate(incoming());
+      allow update: if isValidProjectFlow(incoming())
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(flowId)
+        && incoming().ownerId == existing().ownerId
+        && hasValidTimestampsOnUpdate(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['project', 'day', 'kind', 'amount', 'note', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(flowId);
+    }
+  }
+}
